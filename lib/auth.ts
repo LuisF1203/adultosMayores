@@ -40,6 +40,7 @@ export const authOptions: NextAuthOptions = {
           email: user.email,
           name: user.name,
           role: user.role,
+          avatar: user.avatar,
         }
       }
     })
@@ -49,6 +50,7 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.role = user.role
         token.userId = user.id
+        token.avatar = user.avatar
       }
       return token
     },
@@ -56,6 +58,7 @@ export const authOptions: NextAuthOptions = {
       if (token) {
         session.user.id = token.userId as string
         session.user.role = token.role as string
+        session.user.avatar = token.avatar as string
       }
       return session
     }

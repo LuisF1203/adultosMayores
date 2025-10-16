@@ -2,6 +2,7 @@
 
 import { useSession, signOut } from 'next-auth/react'
 import { useRouter, usePathname } from 'next/navigation'
+import { useState, useEffect } from 'react'
 import { 
   FaHome, 
   FaBuilding, 
@@ -18,6 +19,14 @@ import {
   FaUserTie
 } from 'react-icons/fa'
 import { motion } from 'framer-motion'
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogTrigger 
+} from '@/components/ui/dialog'
+import { useUserAvatar } from '@/hooks/useUserAvatar'
 
 interface SidebarProps {
   userRole: 'ADMIN' | 'EMPRESA' | 'EMPLEADO'
@@ -27,6 +36,66 @@ export default function Sidebar({ userRole }: SidebarProps) {
   const { data: session } = useSession()
   const router = useRouter()
   const pathname = usePathname()
+  const [empresaName, setEmpresaName] = useState<string>('')
+  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false)
+  const [isUpdatingAvatar, setIsUpdatingAvatar] = useState(false)
+  
+  const { avatar, updateAvatar: updateUserAvatar, isLoading: isLoadingAvatar } = useUserAvatar()
+
+  const avataresDisponibles = [
+    'dragon.jpg',
+    'iguana.jpg', 
+    'pat.jpg',
+    'peresoso.jpg',
+    'zorro.jpg',
+    'zorro2.jpg',
+    'zorro3.jpg',
+    'zorro4.jpg'
+  ]
+
+  const handleUpdateAvatar = async (newAvatar: string) => {
+    setIsUpdatingAvatar(true)
+    try {
+      const success = await updateUserAvatar(newAvatar)
+      if (success) {
+        setIsAvatarModalOpen(false)
+      } else {
+        console.error('Error al actualizar avatar')
+      }
+    } catch (error) {
+      console.error('Error al actualizar avatar:', error)
+    } finally {
+      setIsUpdatingAvatar(false)
+    }
+  }
+
+  useEffect(() => {
+    const fetchEmpresaInfo = async () => {
+      if (!session?.user?.id) return
+      
+      try {
+        if (userRole === 'EMPRESA') {
+          // Para empresas, obtener su propio nombre
+          const response = await fetch('/api/empresa/dashboard')
+          if (response.ok) {
+            const data = await response.json()
+            setEmpresaName(data.empresa?.nombre || 'Mi Empresa')
+          }
+        } else if (userRole === 'EMPLEADO') {
+          // Para empleados, obtener el nombre de su empresa
+          const response = await fetch('/api/empleado/perfil')
+          if (response.ok) {
+            const data = await response.json()
+            setEmpresaName(data.empresa?.nombre || 'Empresa')
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching empresa info:', error)
+      }
+    }
+
+    fetchEmpresaInfo()
+  }, [session, userRole])
 
   const handleSignOut = async () => {
     await signOut({ callbackUrl: '/login' })
@@ -98,23 +167,6 @@ export default function Sidebar({ userRole }: SidebarProps) {
         </div>
       </div>
 
-      {/* User Info */}
-      <div className="p-3 sm:p-4 border-b border-gray-700">
-        <div className="flex items-center">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-gray-600 rounded-full flex items-center justify-center mr-3 sm:mr-4 shadow-lg">
-            {userRole === 'ADMIN' ? <FaCrown className="text-yellow-400 text-base sm:text-lg" /> :
-             userRole === 'EMPRESA' ? <FaBuilding className="text-green-400 text-base sm:text-lg" /> :
-             <FaUserTie className="text-purple-400 text-base sm:text-lg" />}
-          </div>
-          <div className="flex-1">
-            <p className="text-white font-semibold text-sm sm:text-base">{session?.user?.name}</p>
-            <p className="text-gray-400 text-xs sm:text-sm font-medium capitalize">
-              {userRole === 'ADMIN' ? 'Administrador' : 
-               userRole === 'EMPRESA' ? 'Empresa' : 'Empleado'}
-            </p>
-          </div>
-        </div>
-      </div>
 
       {/* Navigation Menu */}
       <nav className="flex-1 p-3 sm:p-4">
@@ -162,6 +214,60 @@ export default function Sidebar({ userRole }: SidebarProps) {
 
       {/* Bottom Actions */}
       <div className="p-3 sm:p-4 border-t border-gray-700 space-y-2">
+        {/* User Info */}
+        <div className="p-3 mb-4 bg-gray-700/30 rounded-xl">
+          <div className="flex items-center">
+            <Dialog open={isAvatarModalOpen} onOpenChange={setIsAvatarModalOpen}>
+              <DialogTrigger asChild>
+                <button className="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden mr-3 sm:mr-4 shadow-lg border-2 border-gray-500 hover:border-blue-400 transition-all duration-300 cursor-pointer">
+                  {isLoadingAvatar ? (
+                    <div className="w-full h-full bg-gray-600 flex items-center justify-center">
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                    </div>
+                  ) : (
+                    <img 
+                      src={`/avatars/${avatar}`} 
+                      alt="Avatar" 
+                      className="w-full h-full object-cover"
+                    />
+                  )}
+                </button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md bg-gray-800">
+                <DialogHeader>
+                  <DialogTitle className="text-white">Seleccionar Avatar</DialogTitle>
+                </DialogHeader>
+                <div className="grid grid-cols-4 gap-3 mt-4">
+                  {avataresDisponibles.map((avatarOption) => (
+                    <button
+                      key={avatarOption}
+                      onClick={() => handleUpdateAvatar(avatarOption)}
+                      disabled={isUpdatingAvatar}
+                      className={`aspect-square rounded-lg overflow-hidden border-2 transition-all duration-300 ${
+                        avatar === avatarOption 
+                          ? 'border-blue-400 ring-2 ring-blue-400/50' 
+                          : 'border-gray-600 hover:border-blue-400'
+                      }`}
+                    >
+                      <img 
+                        src={`/avatars/${avatarOption}`} 
+                        alt={avatarOption} 
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </DialogContent>
+            </Dialog>
+            <div className="flex-1">
+              <p className="text-white font-semibold text-sm sm:text-base">{session?.user?.name}</p>
+              <p className="text-gray-400 text-xs sm:text-sm font-medium">
+                {userRole === 'ADMIN' ? 'Administrador' : empresaName || 'Cargando...'}
+              </p>
+            </div>
+          </div>
+        </div>
+        
         <button className="w-full flex items-center px-3 sm:px-4 py-3 text-gray-300 hover:bg-gray-700/50 hover:text-white rounded-xl transition-all duration-300 group">
           <div className="p-1.5 sm:p-2 rounded-lg mr-3 sm:mr-4 text-gray-400 group-hover:bg-white/10 transition-all duration-300">
             <FaBell className="text-base sm:text-lg" />

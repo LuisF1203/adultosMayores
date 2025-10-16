@@ -114,6 +114,10 @@ export async function GET(request: NextRequest) {
       .slice(0, 5)
 
     return NextResponse.json({
+      empresa: {
+        id: empresa.id,
+        nombre: empresa.nombre
+      },
       estadisticas: {
         totalEmpleados,
         cursosSeleccionados,
