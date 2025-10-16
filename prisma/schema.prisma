@@ -1,0 +1,185 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EMPRESA
+  EMPLEADO
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relaciones opcionales según el rol
+  empresa   Empresa?
+  empleado  Empleado?
+  cursosCreados Curso[]
+
+  @@map("users")
+}
+
+model Empresa {
+  id        String   @id @default(cuid())
+  nombre    String
+  userId    String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  empleados Empleado[]
+  cursosSeleccionados EmpresaCurso[]
+
+  @@map("empresas")
+}
+
+model Empleado {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  empresaId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  inscripciones InscripcionCurso[]
+  respuestas RespuestaEmpleado[]
+  actividadDiaria ActividadDiaria[]
+
+  @@map("empleados")
+}
+
+model Curso {
+  id          String   @id @default(cuid())
+  titulo      String
+  descripcion String
+  contenido   String?  // Contenido del curso en HTML o Markdown
+  duracion    Int      // Duración en minutos
+  nivel       String   // Básico, Intermedio, Avanzado
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relaciones
+  creadoPor   String
+  creador     User     @relation(fields: [creadoPor], references: [id], onDelete: Cascade)
+  inscripciones InscripcionCurso[]
+  preguntas   Pregunta[]
+  empresasSeleccionado EmpresaCurso[]
+
+  @@unique([titulo, creadoPor])
+  @@map("cursos")
+}
+
+model Pregunta {
+  id        String   @id @default(cuid())
+  cursoId   String
+  pregunta  String
+  imagen    String?  // URL de la imagen
+  orden     Int      // Orden de la pregunta en el curso
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  curso     Curso      @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+  respuestas Respuesta[]
+  respuestasEmpleados RespuestaEmpleado[]
+
+  @@map("preguntas")
+}
+
+model Respuesta {
+  id         String   @id @default(cuid())
+  preguntaId String
+  texto      String
+  esCorrecta Boolean  @default(false)
+  orden      Int      // Orden de la respuesta
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  pregunta Pregunta @relation(fields: [preguntaId], references: [id], onDelete: Cascade)
+  respuestasEmpleados RespuestaEmpleado[]
+
+  @@map("respuestas")
+}
+
+model InscripcionCurso {
+  id        String   @id @default(cuid())
+  empleadoId String
+  cursoId   String
+  completado Boolean @default(false)
+  progreso  Int      @default(0) // Porcentaje de progreso (0-100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empleado Empleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+  curso    Curso    @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+
+  @@unique([empleadoId, cursoId])
+  @@map("inscripciones_cursos")
+}
+
+model EmpresaCurso {
+  id        String   @id @default(cuid())
+  empresaId String
+  cursoId   String
+  disponible Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  curso   Curso   @relation(fields: [cursoId], references: [id], onDelete: Cascade)
+
+  @@unique([empresaId, cursoId])
+  @@map("empresa_cursos")
+}
+
+model RespuestaEmpleado {
+  id           String   @id @default(cuid())
+  empleadoId   String
+  preguntaId   String
+  respuestaId  String
+  cursoId      String
+  esCorrecta   Boolean
+  createdAt    DateTime @default(now())
+
+  empleado  Empleado  @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+  pregunta  Pregunta  @relation(fields: [preguntaId], references: [id], onDelete: Cascade)
+  respuesta Respuesta @relation(fields: [respuestaId], references: [id], onDelete: Cascade)
+
+  @@unique([empleadoId, preguntaId])
+  @@map("respuestas_empleados")
+}
+
+model ActividadDiaria {
+  id        String   @id @default(cuid())
+  empleadoId String
+  fecha     DateTime @db.Date
+  minutosEstudio Int @default(0)
+  preguntasRespondidas Int @default(0)
+  cursosTocados Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  empleado Empleado @relation(fields: [empleadoId], references: [id], onDelete: Cascade)
+
+  @@unique([empleadoId, fecha])
+  @@map("actividad_diaria")
+}
